@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Sala Misure 119</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
+<style>
+:root{--ink:#1d1d1f;--soft:#6e6e73;--back:#f5f5f7;--card:#fff;--line:#d2d2d7}
+@media(prefers-color-scheme:dark){:root{--ink:#f5f5f7;--soft:#a1a1a6;--back:#000;--card:#1c1c1e;--line:#3a3a3c}}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--back);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif}
+main{width:100%;max-width:380px;background:var(--card);border-radius:28px;padding:28px 24px}
+h1{margin:0;font-size:28px}p{margin:4px 0 22px;color:var(--soft)}
+input,button,a.b{display:block;width:100%;min-height:52px;border-radius:16px;font:inherit;text-align:center;text-decoration:none}
+input{border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 16px;text-align:left}
+button,a.b{margin-top:12px;border:0;background:var(--ink);color:var(--card);font-weight:600;line-height:52px;cursor:pointer}button:disabled{opacity:.45}
+a.b.due{background:transparent;color:var(--ink);border:1px solid var(--line)}
+progress{width:100%;margin-top:18px;height:6px;accent-color:var(--ink)}#say{margin:14px 0 0;min-height:24px;color:var(--ink)}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Sala Misure</h1><p id="info">15.10 · Build 119 · 45,7 MB<br>Apri il link in Safari con JavaScript attivo.</p>
+<form id="f"><input id="pw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required><button id="go" disabled>Scarica e apri</button></form>
+<progress id="bar" max="1" value="0" hidden></progress><div id="say" role="status"></div>
+<div id="fine" hidden><a class="b" id="salva" download="Sala-Misure.ipa">Salva Sala-Misure.ipa</a><a class="b due" id="manda" href="#" hidden>Apri in un'altra app</a></div>
+</main><script>
+// Tutto succede su questo telefono: la password non viene spedita da nessuna parte.
+const base = 'https://raw.githubusercontent.com/nicolasambrosi820-wq/sala/0888539604b9745b92eb856a6075db7b6427d260/', $ = i => document.getElementById(i), say = t => $('say').textContent = t
+const info = {"build":119,"peso":45737201,"parti":["Sala.chiusa.0","Sala.chiusa.1","Sala.chiusa.2","Sala.chiusa.3","Sala.chiusa.4","Sala.chiusa.5"],"sha256":"340bb11e83706826dfb75a9ebde2426b0f39428fdce788a848487469f5534470"}
+let dati
+$('info').textContent = '15.10 · Build 119 · 45,7 MB'
+if (window.crypto?.subtle) $('go').disabled = false
+else say('Apri il link HTTPS in Safari.')
+async function scarica() {
+  if (dati && dati.build === info.build) return dati.b; const b = new Uint8Array(info.peso); let n = 0; $('bar').hidden = false
+  for (const p of info.parti) { const r = await fetch(base + p + '?b=' + info.build); if (!r.ok) throw 0; const q = r.body.getReader(); for (;;) { const { done, value } = await q.read(); if (done) break; if (n + value.length > b.length) throw 0; b.set(value, n); n += value.length; $('bar').value = n / b.length } }
+  if (n !== b.length) throw 0; const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', b))
+  if (Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('') !== info.sha256) throw 0
+  dati = { build: info.build, b }; return b
+}
+$('f').onsubmit = async e => {
+  e.preventDefault(); $('go').disabled = true; $('fine').hidden = true; let b
+  try { say('Scarico…'); b = await scarica() } catch { say('Non sono riuscito a scaricarla. Riprova fra un minuto.'); $('go').disabled = false; return }
+  try {
+    say('Apro…'); await new Promise(r => setTimeout(r, 60)); const t = new TextEncoder(), testa = b.subarray(0, 5); if (new TextDecoder().decode(testa) !== 'SALA1') throw 0
+    const m = await crypto.subtle.importKey('raw', t.encode($('pw').value.normalize('NFC')), 'PBKDF2', false, ['deriveKey'])
+    const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(5, 21), iterations: 1000000 }, m, { name: 'AES-GCM', length: 256 }, false, ['decrypt'])
+    const o = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(21, 33), additionalData: testa }, k, b.subarray(33)), f = new File([o], 'Sala-Misure.ipa', { type: 'application/octet-stream' })
+    $('salva').href = URL.createObjectURL(f); $('fine').hidden = false; $('f').hidden = true; $('bar').hidden = true; say('Pronta.')
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { $('manda').hidden = false; $('manda').onclick = e => { e.preventDefault(); navigator.share({ files: [f] }).catch(() => {}) } }
+  } catch { say('Password sbagliata.'); $('go').disabled = false; $('pw').select() }
+}
+</script></body></html>
